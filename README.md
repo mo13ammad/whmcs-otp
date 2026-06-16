@@ -1,22 +1,25 @@
-# Iran SMS OTP Login for WHMCS
+# Iran WHMCS SMS Notifications
 
-ماژول ورود با رمز یکبار مصرف پیامکی برای WHMCS. این افزونه به مشتری اجازه می‌دهد به جای ایمیل و رمز عبور، با شماره موبایل ثبت‌شده در حساب خود OTP دریافت کند و وارد ناحیه کاربری شود.
+Open-source WHMCS SMS notification addon with Iranian SMS gateway support, event-based notifications, background queue, bulk messaging, admin alerts, message templates, logs, and Jalali date display.
+
+این نسخه دیگر ماژول ورود OTP نیست. هدف نسخه ۲ تبدیل پروژه به یک ماژول عمومی پیامک و آگاه‌سازی WHMCS است.
 
 ## Features
 
-- ورود مشتری با شماره موبایل و OTP
-- ثبت شماره‌هایی که در WHMCS وجود ندارند برای تحلیل امنیتی و پیگیری فروش
-- گزارش کامل پیامک‌ها شامل متن، وضعیت ارسال، payload درخواست و پاسخ خام API
-- مدیریت OTP Sessions شامل وضعیت، انقضا، تعداد تلاش، IP و rate limit
-- پشتیبانی از پنل‌های پیامک ایرانی و حالت Generic URL
-- تشخیص شماره تکراری و جلوگیری از ورود ناامن به چند حساب
-- امکان جلوگیری از ثبت‌نام یا ویرایش پروفایل با شماره تکراری
-- امکان جایگزینی صفحه ورود اصلی WHMCS یا نمایش به عنوان روش ورود موازی
-- فایل‌های قالب و زبان کاملاً قابل ویرایش
-- زبان فارسی و انگلیسی
-- نمایش تاریخ شمسی یا میلادی در پنل مدیریت
+- Event-based SMS notifications for WHMCS client, invoice, order, ticket, service, and domain events
+- Separate client/admin message delivery
+- Per-event enable/disable controls
+- Per-event provider, pattern code, phone field, admin numbers, and message templates
+- Background queue with cron processing
+- Manual queue processing from admin area
+- Bulk SMS to all, active, or inactive clients
+- SMS logs with event key, recipient type, provider, message, request payload, and raw API response
+- Global signature appended to outgoing messages
+- Duplicate phone validation for client profiles
+- Jalali/Gregorian date display in admin reports
+- Editable Persian/English language files and template files
 
-## Supported SMS Providers
+## Supported Providers
 
 - Kavenegar
 - SMS.ir
@@ -24,31 +27,101 @@
 - FarazSMS
 - Melipayamak
 - Ghasedak
-- Generic URL for other providers
+- Generic URL for other SMS panels
+
+## Supported WHMCS Events
+
+- Client created
+- Client login
+- Client profile edited
+- Client password changed
+- Invoice created
+- Invoice paid
+- Invoice payment reminder
+- Order paid
+- Order cancelled
+- Ticket opened
+- Ticket admin reply
+- Ticket user reply
+- Ticket closed
+- Service created
+- Service suspended
+- Service unsuspended
+- Service terminated
+- Domain registered
+- Domain transferred
+- Domain renewed
 
 ## Installation
 
 1. Download the latest release zip.
-2. Upload the `modules/addons/iransmsotp` directory to your WHMCS root.
-3. In WHMCS Admin Area, go to `System Settings > Addon Modules`.
-4. Activate `Iran SMS OTP Login`.
-5. Open the addon page from the Addons menu and configure your SMS provider.
-6. Mobile OTP login page is available at:
+2. Upload `modules/addons/iransmsotp` to your WHMCS root.
+3. Go to `System Settings > Addon Modules`.
+4. Activate `Iran WHMCS SMS Notifications`.
+5. Open the addon from the WHMCS Addons menu.
+6. Configure your SMS provider in `Settings`.
+7. Enable and customize messages in `Events`.
 
-```text
-index.php?m=iransmsotp
+## Cron
+
+For background sending, add this cron job:
+
+```bash
+php /path/to/whmcs/modules/addons/iransmsotp/cron.php
 ```
 
-## WHMCS Requirements
+The number of messages processed per run is controlled by `Send per cron run` in module settings.
 
-- WHMCS 8.x recommended
-- PHP 7.4 or newer
-- PHP cURL extension
-- Active SMS provider account
+## Template Tags
+
+Common tags:
+
+```text
+{client_id}
+{client_name}
+{client_firstname}
+{client_lastname}
+{client_email}
+{client_phone}
+{client_company}
+{client_city}
+{client_state}
+{client_country}
+{invoice_id}
+{invoice_total}
+{invoice_status}
+{invoice_duedate}
+{service_id}
+{service_domain}
+{service_status}
+{domain_id}
+{domain}
+{domain_status}
+{ticket_id}
+{ticket_tid}
+{ticket_title}
+{date}
+```
+
+## Custom Phone Fields
+
+Default WHMCS phone field:
+
+```text
+phonenumber
+```
+
+Custom client field:
+
+```text
+customfield:12
+```
+
+Replace `12` with the WHMCS custom field ID.
 
 ## Generic Provider Placeholders
 
-For unsupported providers, select `generic` and set a URL with these placeholders:
+For unsupported providers, choose `generic` and define a URL using:
 
 ```text
 {mobile} {code} {message} {api_key} {username} {password} {sender}
@@ -60,45 +133,28 @@ Example:
 https://example.com/sms?apikey={api_key}&to={mobile}&text={message}
 ```
 
-## Security Behavior
+## Upgrade From v1
 
-- OTP codes are stored as password hashes.
-- OTP sessions expire automatically based on your configured TTL.
-- Requests are rate-limited by mobile number and IP address.
-- Unknown mobile numbers are logged but no OTP is sent.
-- If one mobile number belongs to multiple WHMCS clients, OTP login is blocked and the user must log in once with email/password.
-- Duplicate phone prevention can be enabled for client profile validation.
+Version 1 was focused on OTP login. Version 2 removes OTP login from hooks and public UI and adds a general SMS notification engine. Old database tables are not deleted automatically.
 
-## Automatic Login
+## Requirements
 
-The module uses WHMCS `CreateSsoToken` through `localAPI` to complete login after OTP verification.
-
-If your WHMCS installation requires an admin username for `localAPI`, set `Admin username for localAPI` in the module settings.
-
-## Customization
-
-Editable files:
-
-```text
-modules/addons/iransmsotp/templates/login.tpl
-modules/addons/iransmsotp/lang/farsi.php
-modules/addons/iransmsotp/lang/english.php
-modules/addons/iransmsotp/assets/css/client.css
-modules/addons/iransmsotp/assets/css/admin.css
-```
-
-## Notes
-
-- Test on a staging WHMCS installation before using on production.
-- Provider APIs can change over time. If a provider changes its endpoint or payload, update `lib/SmsGateway.php`.
-- Delivery report callbacks are not enabled by default; the module stores provider responses for debugging.
+- WHMCS 8.x recommended
+- PHP 7.4 or newer
+- PHP cURL extension
+- Active SMS provider account
 
 ## License
 
 MIT
 
-## WHMCS References
+## References
+
+Feature planning for v2 was based on publicly listed SMS notification capabilities from:
+
+- https://vahabonline.ir/products/whmcs/modules/vahabonline-sms-module/
+
+WHMCS developer references:
 
 - https://developers.whmcs.com/addon-modules/
 - https://developers.whmcs.com/addon-modules/hooks/
-- https://developers.whmcs.com/api-reference/createssotoken/

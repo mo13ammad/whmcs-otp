@@ -6,49 +6,27 @@ if (!defined('WHMCS')) {
 
 require_once __DIR__ . '/lib/Settings.php';
 require_once __DIR__ . '/lib/Phone.php';
+require_once __DIR__ . '/lib/EventCatalog.php';
+require_once __DIR__ . '/lib/TemplateRenderer.php';
+require_once __DIR__ . '/lib/SmsGateway.php';
+require_once __DIR__ . '/lib/SmsService.php';
 
+use IranSmsOtp\EventCatalog;
 use IranSmsOtp\Phone;
 use IranSmsOtp\Settings;
+use IranSmsOtp\SmsService;
 use WHMCS\Database\Capsule;
 
-add_hook('ClientAreaPageLogin', 1, function ($vars) {
-    $settings = Settings::all();
-    if ($settings['enabled'] !== 'on') {
-        return array();
-    }
+foreach (EventCatalog::events() as $eventKey => $event) {
+    add_hook($event['hook'], 1, function ($vars) use ($eventKey) {
+        $service = new SmsService(Settings::all());
+        $service->handleEvent($eventKey, is_array($vars) ? $vars : array());
+    });
+}
 
-    if ($settings['replace_login'] === 'on' && empty($_POST)) {
-        header('Location: index.php?m=iransmsotp');
-        exit;
-    }
-
-    return array(
-        'iransmsotp_login_url' => 'index.php?m=iransmsotp',
-        'iransmsotp_show_login_link' => $settings['show_login_link'] === 'on',
-    );
-});
-
-add_hook('ClientAreaFooterOutput', 1, function ($vars) {
-    $settings = Settings::all();
-    if ($settings['enabled'] !== 'on' || $settings['show_login_link'] !== 'on') {
-        return '';
-    }
-    if (!isset($vars['templatefile']) || $vars['templatefile'] !== 'login') {
-        return '';
-    }
-
-    return '<script>
-document.addEventListener("DOMContentLoaded",function(){
-  var forms=document.querySelectorAll("form");
-  if(!forms.length){return;}
-  var link=document.createElement("a");
-  link.href="index.php?m=iransmsotp";
-  link.className="btn btn-default btn-block";
-  link.style.marginTop="10px";
-  link.textContent="ورود با رمز یکبار مصرف پیامکی";
-  forms[0].appendChild(link);
-});
-</script>';
+add_hook('DailyCronJob', 1, function ($vars) {
+    $service = new SmsService(Settings::all());
+    $service->sendQueued();
 });
 
 add_hook('ClientDetailsValidation', 1, function ($vars) {

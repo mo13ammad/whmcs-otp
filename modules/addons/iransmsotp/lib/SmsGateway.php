@@ -13,35 +13,41 @@ class SmsGateway
 
     public function sendOtp($phone, $code)
     {
-        $provider = $this->settings['provider'];
         $message = str_replace(array('{code}', '{mobile}'), array($code, $phone), $this->settings['message_template']);
+        return $this->sendMessage($phone, $message, $this->settings['pattern_code'], array('code' => $code));
+    }
+
+    public function sendMessage($phone, $message, $patternCode = '', array $patternVars = array())
+    {
+        $provider = $this->settings['provider'];
+        $patternCode = (string) $patternCode;
 
         switch ($provider) {
             case 'kavenegar':
-                return $this->kavenegar($phone, $code, $message);
+                return $this->kavenegar($phone, $message, $patternCode, $patternVars);
             case 'smsir':
-                return $this->smsir($phone, $code, $message);
+                return $this->smsir($phone, $message, $patternCode, $patternVars);
             case 'ippanel':
             case 'farazsms':
-                return $this->ippanel($phone, $code, $message);
+                return $this->ippanel($phone, $message, $patternCode, $patternVars);
             case 'melipayamak':
-                return $this->melipayamak($phone, $code, $message);
+                return $this->melipayamak($phone, $message, $patternCode, $patternVars);
             case 'ghasedak':
-                return $this->ghasedak($phone, $code, $message);
+                return $this->ghasedak($phone, $message, $patternCode, $patternVars);
             default:
-                return $this->generic($phone, $code, $message);
+                return $this->generic($phone, isset($patternVars['code']) ? $patternVars['code'] : '', $message);
         }
     }
 
-    private function kavenegar($phone, $code, $message)
+    private function kavenegar($phone, $message, $patternCode, array $patternVars)
     {
-        if ($this->settings['pattern_code'] !== '') {
+        if ($patternCode !== '') {
             $url = 'https://api.kavenegar.com/v1/' . rawurlencode($this->settings['api_key'])
                 . '/verify/lookup.json';
             return $this->request('GET', $url, array(
                 'receptor' => $phone,
-                'token' => $code,
-                'template' => $this->settings['pattern_code'],
+                'token' => isset($patternVars['code']) ? $patternVars['code'] : $message,
+                'template' => $patternCode,
             ));
         }
 
@@ -53,13 +59,17 @@ class SmsGateway
         ));
     }
 
-    private function smsir($phone, $code, $message)
+    private function smsir($phone, $message, $patternCode, array $patternVars)
     {
-        if ($this->settings['pattern_code'] !== '') {
+        if ($patternCode !== '') {
+            $parameters = array();
+            foreach ($patternVars ?: array('CODE' => $message) as $name => $value) {
+                $parameters[] = array('name' => strtoupper($name), 'value' => (string) $value);
+            }
             return $this->request('POST', 'https://api.sms.ir/v1/send/verify', array(
                 'mobile' => $phone,
-                'templateId' => (int) $this->settings['pattern_code'],
-                'parameters' => array(array('name' => 'CODE', 'value' => $code)),
+                'templateId' => (int) $patternCode,
+                'parameters' => $parameters,
             ), array('x-api-key: ' . $this->settings['api_key'], 'Content-Type: application/json'), true);
         }
 
@@ -70,17 +80,17 @@ class SmsGateway
         ), array('x-api-key: ' . $this->settings['api_key'], 'Content-Type: application/json'), true);
     }
 
-    private function ippanel($phone, $code, $message)
+    private function ippanel($phone, $message, $patternCode, array $patternVars)
     {
-        if ($this->settings['pattern_code'] !== '') {
+        if ($patternCode !== '') {
             return $this->request('POST', 'https://ippanel.com/api/select', array(
                 'op' => 'pattern',
                 'user' => $this->settings['username'],
                 'pass' => $this->settings['password'],
                 'fromNum' => $this->settings['sender'],
                 'toNum' => $phone,
-                'patternCode' => $this->settings['pattern_code'],
-                'inputData' => array(array('code' => $code)),
+                'patternCode' => $patternCode,
+                'inputData' => array($patternVars ?: array('message' => $message)),
             ), array('Content-Type: application/json'), true);
         }
 
@@ -94,15 +104,15 @@ class SmsGateway
         ));
     }
 
-    private function melipayamak($phone, $code, $message)
+    private function melipayamak($phone, $message, $patternCode, array $patternVars)
     {
-        if ($this->settings['pattern_code'] !== '') {
+        if ($patternCode !== '') {
             return $this->request('POST', 'https://rest.payamak-panel.com/api/SendSMS/BaseServiceNumber', array(
                 'username' => $this->settings['username'],
                 'password' => $this->settings['password'],
-                'text' => $code,
+                'text' => implode(';', array_values($patternVars ?: array($message))),
                 'to' => $phone,
-                'bodyId' => $this->settings['pattern_code'],
+                'bodyId' => $patternCode,
             ));
         }
 
@@ -116,14 +126,14 @@ class SmsGateway
         ));
     }
 
-    private function ghasedak($phone, $code, $message)
+    private function ghasedak($phone, $message, $patternCode, array $patternVars)
     {
-        if ($this->settings['pattern_code'] !== '') {
+        if ($patternCode !== '') {
             return $this->request('POST', 'https://api.ghasedak.me/v2/verification/send/simple', array(
                 'receptor' => $phone,
-                'template' => $this->settings['pattern_code'],
+                'template' => $patternCode,
                 'type' => '1',
-                'param1' => $code,
+                'param1' => isset($patternVars['code']) ? $patternVars['code'] : $message,
             ), array('apikey: ' . $this->settings['api_key']));
         }
 

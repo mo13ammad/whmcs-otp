@@ -16,28 +16,14 @@ class Installer
             });
         }
 
-        if (!Capsule::schema()->hasTable('mod_iransmsotp_otps')) {
-            Capsule::schema()->create('mod_iransmsotp_otps', function ($table) {
-                $table->increments('id');
-                $table->string('phone_norm', 20)->index();
-                $table->integer('client_id')->unsigned()->index();
-                $table->string('otp_hash', 255);
-                $table->dateTime('expires_at')->index();
-                $table->integer('attempts')->default(0);
-                $table->integer('send_count')->default(1);
-                $table->string('ip_address', 64)->index();
-                $table->string('status', 32)->index();
-                $table->dateTime('created_at')->index();
-                $table->dateTime('updated_at')->nullable();
-            });
-        }
-
         if (!Capsule::schema()->hasTable('mod_iransmsotp_sms_logs')) {
             Capsule::schema()->create('mod_iransmsotp_sms_logs', function ($table) {
                 $table->increments('id');
                 $table->string('phone_norm', 20)->index();
                 $table->string('provider', 64)->index();
                 $table->string('status', 32)->index();
+                $table->string('event_key', 96)->nullable()->index();
+                $table->string('recipient_type', 32)->nullable()->index();
                 $table->text('message')->nullable();
                 $table->text('request_payload')->nullable();
                 $table->mediumText('response_raw')->nullable();
@@ -45,36 +31,54 @@ class Installer
                 $table->string('delivery_status', 64)->nullable();
                 $table->dateTime('created_at')->index();
             });
+        } else {
+            if (!Capsule::schema()->hasColumn('mod_iransmsotp_sms_logs', 'event_key')) {
+                Capsule::schema()->table('mod_iransmsotp_sms_logs', function ($table) {
+                    $table->string('event_key', 96)->nullable()->index();
+                });
+            }
+            if (!Capsule::schema()->hasColumn('mod_iransmsotp_sms_logs', 'recipient_type')) {
+                Capsule::schema()->table('mod_iransmsotp_sms_logs', function ($table) {
+                    $table->string('recipient_type', 32)->nullable()->index();
+                });
+            }
         }
 
-        if (!Capsule::schema()->hasTable('mod_iransmsotp_missing_numbers')) {
-            Capsule::schema()->create('mod_iransmsotp_missing_numbers', function ($table) {
+        if (!Capsule::schema()->hasTable('mod_iransmsotp_queue')) {
+            Capsule::schema()->create('mod_iransmsotp_queue', function ($table) {
                 $table->increments('id');
-                $table->string('phone_norm', 20)->unique();
-                $table->string('raw_phone', 64)->nullable();
-                $table->string('ip_address', 64)->index();
-                $table->string('user_agent', 255)->nullable();
-                $table->integer('attempts')->default(1);
-                $table->dateTime('last_attempt_at')->index();
+                $table->string('event_key', 96)->index();
+                $table->string('recipient_type', 32)->index();
+                $table->string('phone_norm', 20)->index();
+                $table->string('provider', 64)->index();
+                $table->string('pattern_code', 128)->nullable();
+                $table->text('message');
+                $table->mediumText('context_json')->nullable();
+                $table->string('status', 32)->index();
+                $table->integer('attempts')->default(0);
                 $table->dateTime('created_at')->index();
+                $table->dateTime('updated_at')->nullable();
             });
         }
 
         foreach (Settings::defaults() as $key => $value) {
-            Capsule::table('mod_iransmsotp_settings')->updateOrInsert(
-                array('setting_key' => $key),
-                array('setting_value' => $value)
-            );
+            $exists = Capsule::table('mod_iransmsotp_settings')->where('setting_key', $key)->exists();
+            if (!$exists) {
+                Capsule::table('mod_iransmsotp_settings')->insert(array(
+                    'setting_key' => $key,
+                    'setting_value' => $value,
+                ));
+            }
         }
 
-        return array('status' => 'success', 'description' => 'Iran SMS OTP activated.');
+        return array('status' => 'success', 'description' => 'Iran WHMCS SMS module activated.');
     }
 
     public static function deactivate()
     {
         return array(
             'status' => 'success',
-            'description' => 'Iran SMS OTP deactivated. Data tables are preserved for audit logs.',
+            'description' => 'Iran WHMCS SMS module deactivated. Data tables are preserved for audit logs.',
         );
     }
 }

@@ -4,6 +4,8 @@ namespace IranSmsOtp;
 
 use WHMCS\Database\Capsule;
 
+require_once __DIR__ . '/EventCatalog.php';
+
 class Settings
 {
     const TABLE = 'mod_iransmsotp_settings';
@@ -20,17 +22,15 @@ class Settings
             'pattern_code' => '',
             'generic_url' => '',
             'generic_method' => 'POST',
-            'message_template' => 'کد ورود شما: {code}',
-            'replace_login' => '',
-            'show_login_link' => 'on',
+            'message_template' => '',
+            'background_send' => 'on',
+            'send_per_minute' => '60',
+            'admin_numbers' => '',
+            'signature' => '',
+            'default_phone_field' => 'phonenumber',
+            'event_settings' => json_encode(EventCatalog::defaults()),
             'prevent_duplicate_phone' => '',
-            'otp_length' => '5',
-            'otp_ttl' => '120',
-            'resend_interval' => '60',
-            'max_per_phone_hour' => '5',
-            'max_per_ip_hour' => '20',
             'date_calendar' => 'jalali',
-            'admin_username' => '',
         );
     }
 
@@ -56,6 +56,29 @@ class Settings
         return array_key_exists($key, $settings) ? $settings[$key] : $default;
     }
 
+    public static function eventSettings()
+    {
+        $events = EventCatalog::defaults();
+        $saved = json_decode(self::get('event_settings', ''), true);
+        if (!is_array($saved)) {
+            return $events;
+        }
+
+        foreach ($saved as $key => $config) {
+            if (isset($events[$key]) && is_array($config)) {
+                $events[$key] = array_merge($events[$key], $config);
+            }
+        }
+
+        return $events;
+    }
+
+    public static function event($key)
+    {
+        $events = self::eventSettings();
+        return isset($events[$key]) ? $events[$key] : array();
+    }
+
     public static function save(array $input)
     {
         $defaults = self::defaults();
@@ -66,5 +89,13 @@ class Settings
                 array('setting_value' => is_array($value) ? json_encode($value) : (string) $value)
             );
         }
+    }
+
+    public static function saveEventSettings(array $events)
+    {
+        Capsule::table(self::TABLE)->updateOrInsert(
+            array('setting_key' => 'event_settings'),
+            array('setting_value' => json_encode($events))
+        );
     }
 }
