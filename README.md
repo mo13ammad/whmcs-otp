@@ -150,9 +150,6 @@ MIT
 
 ## References
 
-Feature planning for v2 was based on publicly listed SMS notification capabilities from:
-
-- https://vahabonline.ir/products/whmcs/modules/vahabonline-sms-module/
 
 WHMCS developer references:
 
